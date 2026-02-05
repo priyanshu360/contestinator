@@ -23,11 +23,13 @@ var practiceCmd = &cobra.Command{
 
 var ratingRange string
 var timeMinutes int
+var problemCount int
 
 func init() {
 	rootCmd.AddCommand(practiceCmd)
 	practiceCmd.Flags().StringVar(&ratingRange, "rating", "", "Rating range (e.g., 800-1200)")
 	practiceCmd.Flags().IntVar(&timeMinutes, "time", 60, "Practice time in minutes")
+	practiceCmd.Flags().IntVarP(&problemCount, "problems", "n", 5, "Number of problems to select")
 	practiceCmd.MarkFlagRequired("rating")
 }
 
@@ -51,7 +53,7 @@ func runPractice(cmd *cobra.Command, args []string) {
 	}
 
 	cf := codeforces.NewClient()
-	problems, err := cf.GetRandomProblems(minRating, maxRating, 5)
+	problems, err := cf.GetRandomProblems(minRating, maxRating, problemCount)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error fetching problems:", err)
 		os.Exit(1)

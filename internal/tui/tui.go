@@ -13,6 +13,12 @@ import (
 
 type tickMsg time.Time
 
+const (
+	StatusNotAttempted = iota
+	StatusAttempted
+	StatusSolved
+)
+
 var (
 	titleStyle = lipgloss.NewStyle().
 			Bold(true).
@@ -33,6 +39,9 @@ var (
 	solvedStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("76"))
 
+	attemptedStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("220"))
+
 	unsolvedStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("241"))
 
@@ -45,21 +54,21 @@ var (
 )
 
 type Model struct {
-	problems       []codeforces.Problem
-	username       string
-	timeRemaining  time.Duration
-	solvedProblems map[string]bool
-	mu             sync.Mutex
-	stopPolling    chan bool
+	problems      []codeforces.Problem
+	username      string
+	timeRemaining time.Duration
+	problemStatus map[string]int
+	mu            sync.Mutex
+	stopPolling   chan bool
 }
 
 func New(problems []codeforces.Problem, username string, minutes int) *Model {
 	return &Model{
-		problems:       problems,
-		username:       username,
-		timeRemaining:  time.Duration(minutes) * time.Minute,
-		solvedProblems: make(map[string]bool),
-		stopPolling:    make(chan bool),
+		problems:      problems,
+		username:      username,
+		timeRemaining: time.Duration(minutes) * time.Minute,
+		problemStatus: make(map[string]int),
+		stopPolling:   make(chan bool),
 	}
 }
 
@@ -103,10 +112,14 @@ func (m *Model) View() string {
 	defer m.mu.Unlock()
 
 	solved := 0
+	attempted := 0
 	for _, p := range m.problems {
 		key := fmt.Sprintf("%d%s", p.ContestID, p.Index)
-		if m.solvedProblems[key] {
+		status := m.problemStatus[key]
+		if status == StatusSolved {
 			solved++
+		} else if status == StatusAttempted {
+			attempted++
 		}
 	}
 
@@ -115,28 +128,38 @@ func (m *Model) View() string {
 	var problemsView string
 	for i, p := range m.problems {
 		key := fmt.Sprintf("%d%s", p.ContestID, p.Index)
-		isSolved := m.solvedProblems[key]
+		status := m.problemStatus[key]
 
-		status := "○"
-		nameStyle := problemStyle
-		if isSolved {
-			status = "✓"
-			solved++
-			nameStyle = nameStyle.Foreground(lipgloss.Color("76"))
+		var statusIcon string
+		var nameStyle lipgloss.Style
+
+		switch status {
+		case StatusSolved:
+			statusIcon = "✓"
+			nameStyle = problemStyle.Foreground(lipgloss.Color("76"))
+		case StatusAttempted:
+			statusIcon = "◐"
+			nameStyle = problemStyle.Foreground(lipgloss.Color("220"))
+		default:
+			statusIcon = "○"
+			nameStyle = problemStyle.Foreground(lipgloss.Color("241"))
 		}
 
-		problemsView += fmt.Sprintf("%s %s %s (%s)%s\n",
-			status,
+		problemsView += fmt.Sprintf("%s %s %s (%s) %s\n",
+			statusIcon,
 			problemIndexStyle.Render(fmt.Sprintf("%d.", i+1)),
 			nameStyle.Render(p.Name),
 			problemRatingStyle.Render(fmt.Sprintf("%d", p.Rating)),
-			urlStyle.Render("  "+codeforces.NewClient().GetProblemURL(p)),
+			urlStyle.Render(codeforces.NewClient().GetProblemURL(p)),
 		)
 	}
 
 	timeStr := formatTime(m.timeRemaining)
 	timer := timerStyle.Render("Time: " + timeStr)
-	status := fmt.Sprintf("Solved: %d/%d", solved, len(m.problems))
+
+	solvedStr := solvedStyle.Render(fmt.Sprintf("Solved: %d", solved))
+	attemptedStr := attemptedStyle.Render(fmt.Sprintf("Attempted: %d", attempted))
+	pendingStr := unsolvedStyle.Render(fmt.Sprintf("Pending: %d", len(m.problems)-solved-attempted))
 
 	footer := lipgloss.NewStyle().
 		Foreground(lipgloss.Color("245")).
@@ -147,14 +170,16 @@ func (m *Model) View() string {
 
 %s
 
-%s | %s
+%s | %s | %s | %s
 %s
 `,
 		header,
 		problemStyle.Render("Problems:"),
 		problemsView,
 		timer,
-		solvedStyle.Render(status),
+		solvedStr,
+		attemptedStr,
+		pendingStr,
 		footer,
 	)
 }
@@ -203,8 +228,12 @@ func (m *Model) checkSubmissions() {
 		key := fmt.Sprintf("%d%s", sub.Problem.ContestID, sub.Problem.Index)
 		for _, p := range m.problems {
 			problemKey := fmt.Sprintf("%d%s", p.ContestID, p.Index)
-			if problemKey == key && sub.Verdict == "OK" {
-				m.solvedProblems[problemKey] = true
+			if problemKey == key {
+				if sub.Verdict == "OK" {
+					m.problemStatus[problemKey] = StatusSolved
+				} else if m.problemStatus[problemKey] != StatusSolved {
+					m.problemStatus[problemKey] = StatusAttempted
+				}
 			}
 		}
 	}
