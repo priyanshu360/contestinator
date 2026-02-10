@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -66,6 +67,9 @@ func runPractice(cmd *cobra.Command, args []string) {
 	for i, p := range problems {
 		fmt.Printf("  %d. %s (%d) - %s\n", i+1, p.Name, p.Rating, cf.GetProblemURL(p))
 	}
+
+	openBrowser(problems)
+
 	fmt.Printf("\nTime: %d minutes\n", timeMinutes)
 	fmt.Println("Starting TUI...")
 
@@ -151,4 +155,36 @@ func createInputFile(folder string) {
 	if err := os.WriteFile(folder+"/input.txt", []byte(""), 0644); err != nil {
 		fmt.Fprintln(os.Stderr, "Error writing input file:", err)
 	}
+}
+
+func openBrowser(problems []codeforces.Problem) {
+	if len(problems) == 0 {
+		return
+	}
+
+	urls := make([]string, len(problems))
+	for i, p := range problems {
+		urls[i] = codeforces.NewClient().GetProblemURL(p)
+	}
+
+	var cmd *exec.Cmd
+	if len(urls) == 1 {
+		cmd = exec.Command("xdg-open", urls[0])
+	} else {
+		cmd = exec.Command("xdg-open", "https://codeforces.com/problemset?order=BY_SOLVED_DESC")
+	}
+
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintln(os.Stderr, "Note: Could not open browser automatically")
+		fmt.Println("Please open the problems manually:")
+		for _, url := range urls {
+			fmt.Println("  ", url)
+		}
+		return
+	}
+
+	fmt.Println("\n✓ Opened Codeforces problemset in browser")
 }
