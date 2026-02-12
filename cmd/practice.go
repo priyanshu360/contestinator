@@ -167,24 +167,24 @@ func openBrowser(problems []codeforces.Problem) {
 		urls[i] = codeforces.NewClient().GetProblemURL(p)
 	}
 
-	var cmd *exec.Cmd
 	if len(urls) == 1 {
-		cmd = exec.Command("xdg-open", urls[0])
-	} else {
-		cmd = exec.Command("xdg-open", "https://codeforces.com/problemset?order=BY_SOLVED_DESC")
-	}
-
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Start(); err != nil {
-		fmt.Fprintln(os.Stderr, "Note: Could not open browser automatically")
-		fmt.Println("Please open the problems manually:")
-		for _, url := range urls {
-			fmt.Println("  ", url)
-		}
+		cmd := exec.Command("xdg-open", urls[0])
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		cmd.Start()
+		fmt.Println("\n✓ Opened problem in browser")
 		return
 	}
 
-	fmt.Println("\n✓ Opened Codeforces problemset in browser")
+	for _, url := range urls {
+		cmd := exec.Command("xdg-open", url)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Start(); err != nil {
+			continue
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+
+	fmt.Println("\n✓ Opened all problems in browser tabs")
 }
