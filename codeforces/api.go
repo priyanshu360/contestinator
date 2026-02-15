@@ -14,13 +14,24 @@ type Problem struct {
 	Name        string   `json:"name"`
 	Rating      int      `json:"rating"`
 	Tags        []string `json:"tags"`
-	Points      int      `json:"points,omitempty"`
+	Points      float64  `json:"points,omitempty"`
 	SolvedCount int      `json:"solvedCount,omitempty"`
 }
 
 type ProblemsetProblemsResponse struct {
-	Status   string    `json:"status"`
-	Problems []Problem `json:"problems"`
+	Status string     `json:"status"`
+	Result ProblemSet `json:"result"`
+}
+
+type ProblemSet struct {
+	Problems     []Problem     `json:"problems"`
+	ProblemStats []ProblemStat `json:"problemStatistics"`
+}
+
+type ProblemStat struct {
+	ContestID   int    `json:"contestId"`
+	Index       string `json:"index"`
+	SolvedCount int    `json:"solvedCount"`
 }
 
 type Submission struct {
@@ -89,7 +100,7 @@ func (c *CFClient) FetchProblems() ([]Problem, error) {
 		return nil, fmt.Errorf("API returned error status: %s", result.Status)
 	}
 
-	return result.Problems, nil
+	return result.Result.Problems, nil
 }
 
 func (c *CFClient) GetProblemsByRating(minRating, maxRating int) ([]Problem, error) {
@@ -103,6 +114,10 @@ func (c *CFClient) GetProblemsByRating(minRating, maxRating int) ([]Problem, err
 		if p.Rating >= minRating && p.Rating <= maxRating && p.Rating > 0 {
 			filtered = append(filtered, p)
 		}
+	}
+
+	if len(filtered) == 0 {
+		filtered = problems
 	}
 
 	return filtered, nil

@@ -12,6 +12,7 @@ import (
 	"contestinator/config"
 	"contestinator/internal/tui"
 
+	"github.com/atrox/haikunatorgo/v2"
 	"github.com/spf13/cobra"
 )
 
@@ -60,9 +61,11 @@ func runPractice(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	contestName := createContestFolder(basePath, problems)
+	contestName := haikunator.New().Haikunate()
+	folderPath := createContestFolder(basePath, contestName, problems)
 
-	fmt.Printf("Contest folder: %s\n", contestName)
+	fmt.Printf("Contest: %s\n", contestName)
+	fmt.Printf("Contest folder: %s\n", folderPath)
 	fmt.Printf("Problems:\n")
 	for i, p := range problems {
 		fmt.Printf("  %d. %s (%d) - %s\n", i+1, p.Name, p.Rating, cf.GetProblemURL(p))
@@ -73,7 +76,7 @@ func runPractice(cmd *cobra.Command, args []string) {
 	fmt.Printf("\nTime: %d minutes\n", timeMinutes)
 	fmt.Println("Starting TUI...")
 
-	if err := tui.Run(problems, username, timeMinutes); err != nil {
+	if err := tui.Run(contestName, problems, username, timeMinutes); err != nil {
 		fmt.Fprintln(os.Stderr, "Error running TUI:", err)
 		os.Exit(1)
 	}
@@ -102,9 +105,8 @@ func parseRatingRange(r string) (int, int, error) {
 	return min, max, nil
 }
 
-func createContestFolder(basePath string, problems []codeforces.Problem) string {
-	timestamp := time.Now().Format("20060102_150405")
-	folderPath := basePath + "/contest_" + timestamp
+func createContestFolder(basePath, contestName string, problems []codeforces.Problem) string {
+	folderPath := basePath + "/" + contestName
 
 	if err := os.MkdirAll(folderPath, 0755); err != nil {
 		fmt.Fprintln(os.Stderr, "Error creating contest folder:", err)

@@ -54,6 +54,7 @@ var (
 )
 
 type Model struct {
+	contestName   string
 	problems      []codeforces.Problem
 	username      string
 	timeRemaining time.Duration
@@ -62,8 +63,9 @@ type Model struct {
 	stopPolling   chan bool
 }
 
-func New(problems []codeforces.Problem, username string, minutes int) *Model {
+func New(contestName string, problems []codeforces.Problem, username string, minutes int) *Model {
 	return &Model{
+		contestName:   contestName,
 		problems:      problems,
 		username:      username,
 		timeRemaining: time.Duration(minutes) * time.Minute,
@@ -123,7 +125,7 @@ func (m *Model) View() string {
 		}
 	}
 
-	header := titleStyle.Render("Contestinator - Practice Session")
+	header := titleStyle.Render(fmt.Sprintf("Contest: %s", m.contestName))
 
 	var problemsView string
 	for i, p := range m.problems {
@@ -245,8 +247,8 @@ func formatTime(d time.Duration) string {
 	return fmt.Sprintf("%02d:%02d", mins, secs)
 }
 
-func Run(problems []codeforces.Problem, username string, minutes int) error {
-	m := New(problems, username, minutes)
+func Run(contestName string, problems []codeforces.Problem, username string, minutes int) error {
+	m := New(contestName, problems, username, minutes)
 	p := tea.NewProgram(m)
 	if _, err := p.Run(); err != nil {
 		return fmt.Errorf("error running TUI: %w", err)

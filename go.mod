@@ -3,6 +3,7 @@ module contestinator
 go 1.21
 
 require (
+	github.com/atrox/haikunatorgo/v2 v2.0.1 // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
 	github.com/charmbracelet/bubbletea v1.0.0 // indirect
 	github.com/charmbracelet/lipgloss v0.13.0 // indirect
